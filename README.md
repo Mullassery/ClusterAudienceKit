@@ -55,9 +55,33 @@ real, tested Rust logic exposed through the compiled Python extension
 | Revenue forecasting | `forecast_revenue`, `RevenueForecast` |
 | Neural-network regressor | `NeuralNetwork`, `TrainingStats` |
 
-Segmentation output is 13 named RFM segments (Champions, Loyal Customers, Potential
-Loyalists, At Risk, Cannot Lose Them, About to Sleep, New Customers, Promising, Need
-Attention, Lost, At Risk - Sleeping, Hibernating, VIP).
+### One RFM taxonomy, in process and in the warehouse
+
+`calculate_rfm` assigns every customer one of **8 classifier segments**. A score of 4 or 5
+counts as "high" on each axis:
+
+| Segment (`RFMScore.rfm_segment`) | SQL export key | R | F | M |
+| --- | --- | --- | --- | --- |
+| Champions | `Champions` | high | high | high |
+| Loyal Customers | `LoyalCustomers` | high | high | low |
+| Potential Loyalists | `PotentialLoyalists` | high | low | high |
+| At Risk | `AtRisk` | high | low | low |
+| VIP | `VIP` | low | high | high |
+| Need Attention | `NeedAttention` | low | high | low |
+| Promising | `Promising` | low | low | high |
+| Lost | `Lost` | low | low | low |
+
+`export_segment_sql` derives the WHERE clause for these 8 from the same rule, so running
+the exported SQL over a table of stored R/F/M scores returns exactly the customers
+`calculate_rfm` put in that segment. Rows are labelled with the name you pass (the key
+or the display name both work). The SQL exporter also offers 5 extra, overlapping
+marketing views that the classifier never assigns: `CannotLose`, `AboutToSleep`,
+`NewCustomers`, `AtRiskSleeping` and `Hibernating`. Use them for targeting, not as
+`rfm_segment` values.
+
+Transaction dates may be RFC 3339 (`2026-06-01T00:00:00+00:00`), naive
+`YYYY-MM-DD HH:MM:SS` or `YYYY-MM-DD`; naive values are read as UTC. An unparseable
+date raises an error naming the customer, instead of being silently scored as zero.
 
 ## Who it's for
 
@@ -119,7 +143,7 @@ record.
 
 ## Project status
 
-**Production/Stable** per the package classifier (version 7.5.2), with the honest gaps
+**Production/Stable** per the package classifier (version 7.5.3), with the honest gaps
 above. This project tracks its own implementation-vs.-plan status on purpose; see
 [`docs/ROADMAP_HONEST.md`](docs/ROADMAP_HONEST.md). Changes are tracked in
 [CHANGELOG.md](CHANGELOG.md).
@@ -153,7 +177,7 @@ transactions = [
     ("cust_3", "2026-08-01T00:00:00+00:00", 500.0),
 ]
 
-# Real RFM scoring (recency/frequency/monetary, quintile-scored, 13-segment
+# Real RFM scoring (recency/frequency/monetary, quintile-scored, 8-segment
 # classification), not a mock.
 scores = calculate_rfm(transactions, RFMConfig())
 

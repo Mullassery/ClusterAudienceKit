@@ -167,39 +167,26 @@ class TestSQLDialects:
         assert "project.dataset.analytics_customers_v2" in sql
         assert "Champions" in sql
 
+    # The eight classifier segments are derived from the same rule that
+    # `calculate_rfm` uses (score >= 4 counts as "high" on each axis), so
+    # the warehouse query and the in-process classifier always agree.
     def test_rfm_patterns_champions(self):
-        """Test Champions segment has expected RFM patterns."""
+        """Champions: high recency, frequency and monetary (4-5 on each)."""
         patterns = get_segment_rfm_patterns("Champions")
-
-        # Champions should have 4 patterns
-        assert len(patterns) == 4
-        # All should have high scores
-        for r, f, m in patterns:
-            assert r >= 4
-            assert f >= 4
-            assert m >= 4
+        assert len(patterns) == 8
+        assert all(r >= 4 and f >= 4 and m >= 4 for r, f, m in patterns)
 
     def test_rfm_patterns_lost(self):
-        """Test Lost segment has expected RFM patterns."""
+        """Lost: low on every axis (1-3 on each)."""
         patterns = get_segment_rfm_patterns("Lost")
-
-        # Lost should have low scores
-        for r, f, m in patterns:
-            assert r <= 2
-            assert f <= 2
-            assert m <= 2
+        assert len(patterns) == 27
+        assert all(r <= 3 and f <= 3 and m <= 3 for r, f, m in patterns)
 
     def test_rfm_patterns_at_risk(self):
-        """Test At Risk segment patterns."""
+        """At Risk: recent, but low frequency and monetary."""
         patterns = get_segment_rfm_patterns("AtRisk")
-
-        # Should have patterns with declining engagement
-        for r, f, m in patterns:
-            # Low to medium recency/frequency
-            assert r <= 3
-            assert f <= 3
-            # But higher monetary (was valuable)
-            assert m >= 4
+        assert len(patterns) == 18
+        assert all(r >= 4 and f <= 3 and m <= 3 for r, f, m in patterns)
 
     @pytest.mark.parametrize("segment", SEGMENTS)
     def test_rfm_patterns_exist(self, segment):

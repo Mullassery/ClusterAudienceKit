@@ -1,6 +1,6 @@
 # ClusterAudienceKit Roadmap (Honest)
 
-**Current Version:** 7.5.2
+**Current Version:** 7.5.3
 **Last Updated:** 2026-10-25 — verification and cleanup pass: all remaining
 `cargo clippy -- -D warnings` findings cleared (32 → 0; see "Completion
 pass (2026-10-25)" below), full K-Prototypes categorical support wired

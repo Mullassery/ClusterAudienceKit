@@ -478,7 +478,54 @@ fn get_segment_definitions() -> HashMap<String, SegmentDefinition> {
         },
     );
 
+    // The eight segments `calculate_rfm` assigns are derived from the same
+    // classifier, not hand-written, so a warehouse query for "Champions"
+    // selects exactly the customers the in-memory RFM run labelled
+    // "Champions". The remaining keys (CannotLose, AboutToSleep, ...) are
+    // extended warehouse-only segments that `calculate_rfm` never emits.
+    for (key, display) in crate::engine::rfm::CLASSIFIER_SEGMENTS {
+        let patterns: Vec<RFMPattern> = (1..=5u32)
+            .flat_map(|r| (1..=5u32).flat_map(move |f| (1..=5u32).map(move |m| (r, f, m))))
+            .filter(|&(r, f, m)| crate::engine::rfm::segment_for_scores(r, f, m) == display)
+            .map(|(recency, frequency, monetary)| RFMPattern {
+                recency,
+                frequency,
+                monetary,
+            })
+            .collect();
+        let description = segments
+            .get(key)
+            .map(|existing| existing.description.clone())
+            .unwrap_or_default();
+        segments.insert(
+            key.to_string(),
+            SegmentDefinition {
+                name: display.to_string(),
+                description,
+                patterns,
+            },
+        );
+    }
+
     segments
+}
+
+/// Look a segment up by key (`LoyalCustomers`) or display name
+/// (`Loyal Customers`, `At Risk - Sleeping`), ignoring spaces and punctuation.
+fn find_segment<'a>(
+    definitions: &'a HashMap<String, SegmentDefinition>,
+    segment_name: &str,
+) -> Option<&'a SegmentDefinition> {
+    let wanted: String = segment_name
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric())
+        .collect();
+    definitions.get(segment_name).or_else(|| {
+        definitions
+            .iter()
+            .find(|(key, _)| key.eq_ignore_ascii_case(&wanted))
+            .map(|(_, definition)| definition)
+    })
 }
 
 /// Validate a SQL identifier (table name or column name) against a strict
@@ -541,7 +588,7 @@ impl SQLExporter {
 
         let definitions = get_segment_definitions();
 
-        let segment = definitions.get(segment_name).ok_or_else(|| {
+        let segment = find_segment(&definitions, segment_name).ok_or_else(|| {
             let msg = format!(
                 "Segment '{}' not found. Available segments: {:?}",
                 segment_name,
@@ -551,6 +598,9 @@ impl SQLExporter {
         })?;
 
         let where_clause = Self::build_where_clause(&segment.patterns, column_mapping, dialect);
+        // Rows are labelled with the name the caller asked for (key or
+        // display name); `CLASSIFIER_SEGMENTS` maps keys to the
+        // `RFMScore.rfm_segment` display names.
         let query = Self::build_query(
             table_name,
             &column_mapping.customer_id,
@@ -597,7 +647,7 @@ impl SQLExporter {
     pub fn get_segment_patterns(segment_name: &str) -> Result<Vec<(u32, u32, u32)>> {
         let definitions = get_segment_definitions();
 
-        let segment = definitions.get(segment_name).ok_or_else(|| {
+        let segment = find_segment(&definitions, segment_name).ok_or_else(|| {
             let msg = format!("Segment '{}' not found", segment_name);
             crate::ClusterAudienceKitError::InvalidConfig(msg)
         })?;
@@ -858,8 +908,51 @@ mod tests {
     #[test]
     fn test_get_segment_patterns() {
         let patterns = SQLExporter::get_segment_patterns("Champions").unwrap();
-        assert_eq!(patterns.len(), 4);
+        // Champions = R, F and M all >= 4, as assigned by calculate_rfm.
+        assert_eq!(patterns.len(), 8);
         assert!(patterns.contains(&(5, 5, 5)));
+        assert!(patterns.contains(&(4, 4, 4)));
+    }
+
+    #[test]
+    fn classifier_segments_match_calculate_rfm_for_every_score() {
+        // Every (r, f, m) must be exported under exactly the segment that
+        // calculate_rfm assigns, or warehouse activation diverges from the
+        // in-memory segmentation.
+        for (key, display) in crate::engine::rfm::CLASSIFIER_SEGMENTS {
+            let patterns = SQLExporter::get_segment_patterns(key).unwrap();
+            for &(r, f, m) in &patterns {
+                assert_eq!(crate::engine::rfm::segment_for_scores(r, f, m), display);
+            }
+        }
+        let total: usize = crate::engine::rfm::CLASSIFIER_SEGMENTS
+            .iter()
+            .map(|(key, _)| SQLExporter::get_segment_patterns(key).unwrap().len())
+            .sum();
+        assert_eq!(
+            total, 125,
+            "the 8 classifier segments must partition all 125 scores"
+        );
+    }
+
+    #[test]
+    fn display_names_resolve_and_label_rows() {
+        let mapping = ColumnMapping::default();
+        let sql =
+            SQLExporter::export_segment("Loyal Customers", SQLDialect::PostgreSQL, "rfm", &mapping)
+                .unwrap();
+        assert!(sql.contains("'Loyal Customers' AS segment"), "{sql}");
+        let by_key =
+            SQLExporter::export_segment("LoyalCustomers", SQLDialect::PostgreSQL, "rfm", &mapping)
+                .unwrap();
+        assert!(by_key.contains("'LoyalCustomers' AS segment"), "{by_key}");
+        assert!(SQLExporter::export_segment(
+            "At Risk - Sleeping",
+            SQLDialect::Ansi,
+            "rfm",
+            &mapping
+        )
+        .is_ok());
     }
 
     #[test]

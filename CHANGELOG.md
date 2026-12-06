@@ -4,6 +4,18 @@ All notable changes to ClusterAudienceKit are documented here.
 
 ## [Unreleased]
 
+## [7.5.3] - 2026-12-07
+
+### Fixed
+- `calculate_rfm` accepted only RFC 3339 dates and silently dropped any other
+  transaction, so customers with `YYYY-MM-DD` dates scored zero. It now accepts
+  RFC 3339, `YYYY-MM-DD` and naive datetimes (as UTC) and raises on anything else.
+- `export_segment_sql` used hand-written R/F/M patterns that disagreed with the
+  classifier in `calculate_rfm` (e.g. `LoyalCustomers` never matched what the
+  classifier called "Loyal Customers"). The 8 classifier segments are now derived
+  from the same rule (`segment_for_scores`), so warehouse SQL and in-process
+  scoring agree customer for customer. Display names are accepted as segment names.
+
 ### Added
 - Full K-Prototypes categorical support through the Python
   `AudienceSegmenter`: `AudienceSegmenter(n_clusters, method="kprototypes")`,

@@ -3,7 +3,7 @@
 use crate::Result;
 #[cfg(test)]
 use chrono::Duration;
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, NaiveDate, NaiveDateTime, Utc};
 use rayon::prelude::*;
 use std::collections::HashMap;
 
@@ -113,14 +113,17 @@ pub fn calculate_rfm(
     // inside a scoped pool sized per `n_jobs` rather than rayon's
     // process-global pool.
     let pool = crate::engine::clustering::build_thread_pool(n_jobs)?;
+    // A customer whose transactions cannot be scored is an input error, not
+    // a row to drop: silently skipping it (or scoring it as zero) would make
+    // the downstream segment wrong without any signal.
     let mut scores: Vec<RFMScore> = pool.install(|| {
         customer_data
             .into_par_iter()
-            .filter_map(|(customer_id, txs)| {
-                calculate_customer_rfm(&customer_id, &txs, &reference_date, config).ok()
+            .map(|(customer_id, txs)| {
+                calculate_customer_rfm(&customer_id, &txs, &reference_date, config)
             })
-            .collect()
-    });
+            .collect::<Result<Vec<_>>>()
+    })?;
 
     // Apply scoring
     apply_scoring(&mut scores, config.scoring_method)?;
@@ -142,18 +145,22 @@ fn calculate_customer_rfm(
     let mut monetary = 0.0;
 
     for tx in transactions {
-        if let Ok(tx_date) = DateTime::parse_from_rfc3339(&tx.date) {
-            let tx_datetime = tx_date.with_timezone(&Utc);
+        let tx_datetime = parse_transaction_date(&tx.date).ok_or_else(|| {
+            crate::ClusterAudienceKitError::InvalidConfig(format!(
+                "customer '{}': unparseable transaction date '{}' (expected RFC 3339, \
+                 'YYYY-MM-DD', or 'YYYY-MM-DD HH:MM:SS'; naive values are read as UTC)",
+                customer_id, tx.date
+            ))
+        })?;
 
-            // Update latest date
-            if latest_date.is_none() || tx_datetime > latest_date.unwrap() {
-                latest_date = Some(tx_datetime);
-            }
-
-            // Count frequency and sum monetary
-            frequency += 1;
-            monetary += tx.amount;
+        // Update latest date
+        if latest_date.is_none() || tx_datetime > latest_date.unwrap() {
+            latest_date = Some(tx_datetime);
         }
+
+        // Count frequency and sum monetary
+        frequency += 1;
+        monetary += tx.amount;
     }
 
     // Calculate recency in days
@@ -178,6 +185,57 @@ fn calculate_customer_rfm(
         monetary_score: 0,
         rfm_segment: String::new(),
     })
+}
+
+/// Parse a transaction timestamp.
+///
+/// Accepts RFC 3339 (`2026-11-01T10:00:00Z`), a plain date (`2026-11-01`),
+/// and naive datetimes (`2026-11-01 10:00:00`, `2026-11-01T10:00:00`).
+/// Values without an offset are interpreted as UTC.
+pub fn parse_transaction_date(value: &str) -> Option<DateTime<Utc>> {
+    let value = value.trim();
+    if let Ok(dt) = DateTime::parse_from_rfc3339(value) {
+        return Some(dt.with_timezone(&Utc));
+    }
+    for fmt in ["%Y-%m-%d %H:%M:%S%.f", "%Y-%m-%dT%H:%M:%S%.f"] {
+        if let Ok(naive) = NaiveDateTime::parse_from_str(value, fmt) {
+            return Some(naive.and_utc());
+        }
+    }
+    NaiveDate::parse_from_str(value, "%Y-%m-%d")
+        .ok()
+        .and_then(|d| d.and_hms_opt(0, 0, 0))
+        .map(|naive| naive.and_utc())
+}
+
+/// The RFM segments produced by [`calculate_rfm`], as
+/// `(sql_export_key, display_name)`. The SQL exporter derives its warehouse
+/// predicates for these keys from [`segment_for_scores`], so an exported
+/// segment selects exactly the customers `calculate_rfm` labelled with it.
+pub const CLASSIFIER_SEGMENTS: [(&str, &str); 8] = [
+    ("Champions", "Champions"),
+    ("LoyalCustomers", "Loyal Customers"),
+    ("PotentialLoyalists", "Potential Loyalists"),
+    ("AtRisk", "At Risk"),
+    ("VIP", "VIP"),
+    ("NeedAttention", "Need Attention"),
+    ("Promising", "Promising"),
+    ("Lost", "Lost"),
+];
+
+/// Segment name for a set of 1-5 R/F/M scores. Single source of truth for
+/// both in-memory classification and SQL export.
+pub fn segment_for_scores(r: u32, f: u32, m: u32) -> &'static str {
+    match (r >= 4, f >= 4, m >= 4) {
+        (true, true, true) => "Champions",
+        (true, true, false) => "Loyal Customers",
+        (true, false, true) => "Potential Loyalists",
+        (true, false, false) => "At Risk",
+        (false, true, true) => "VIP",
+        (false, true, false) => "Need Attention",
+        (false, false, true) => "Promising",
+        (false, false, false) => "Lost",
+    }
 }
 
 fn apply_decay_function(days: f64, decay: DecayFunction, half_life: u32) -> f64 {
@@ -258,17 +316,7 @@ fn classify_segments(scores: &mut [RFMScore]) -> Result<()> {
         let f = score.frequency_score;
         let m = score.monetary_score;
 
-        score.rfm_segment = match (r >= 4, f >= 4, m >= 4) {
-            (true, true, true) => "Champions",
-            (true, true, false) => "Loyal Customers",
-            (true, false, true) => "Potential Loyalists",
-            (true, false, false) => "At Risk",
-            (false, true, true) => "VIP",
-            (false, true, false) => "Need Attention",
-            (false, false, true) => "Promising",
-            (false, false, false) => "Lost",
-        }
-        .to_string();
+        score.rfm_segment = segment_for_scores(r, f, m).to_string();
     }
 
     Ok(())
@@ -336,6 +384,52 @@ pub struct Transaction {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn parses_plain_dates_naive_datetimes_and_rfc3339() {
+        for value in [
+            "2026-11-01",
+            "2026-11-01 10:30:00",
+            "2026-11-01T10:30:00",
+            "2026-11-01T10:30:00Z",
+            "2026-11-01T10:30:00+05:30",
+        ] {
+            assert!(parse_transaction_date(value).is_some(), "{value}");
+        }
+        assert!(parse_transaction_date("01/11/2026").is_none());
+    }
+
+    #[test]
+    fn plain_dates_are_scored_not_silently_zeroed() {
+        let tx = vec![
+            Transaction {
+                customer_id: "a".into(),
+                date: "2026-11-01".into(),
+                amount: 10.0,
+            },
+            Transaction {
+                customer_id: "a".into(),
+                date: "2026-11-02".into(),
+                amount: 5.0,
+            },
+        ];
+        let scores = calculate_rfm(tx, &RFMConfig::default(), 1).unwrap();
+        assert_eq!(scores[0].frequency, 2.0);
+        assert_eq!(scores[0].monetary, 15.0);
+    }
+
+    #[test]
+    fn unparseable_dates_fail_loudly() {
+        let tx = vec![Transaction {
+            customer_id: "a".into(),
+            date: "yesterday".into(),
+            amount: 1.0,
+        }];
+        let err = calculate_rfm(tx, &RFMConfig::default(), 1)
+            .unwrap_err()
+            .to_string();
+        assert!(err.contains("unparseable transaction date"), "{err}");
+    }
 
     #[test]
     fn test_decay_function_display() {
