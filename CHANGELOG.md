@@ -4,6 +4,10 @@ All notable changes to ClusterAudienceKit are documented here.
 
 ## [Unreleased]
 
+## [7.6.1] - 2026-12-07
+
+- Release: build macOS wheels on `macos-15`; GitHub no longer runs `macos-14`, so 7.6.0 never reached PyPI.
+
 ## [7.6.0] - 2026-12-07
 
 ### Added

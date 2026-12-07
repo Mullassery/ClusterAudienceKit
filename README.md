@@ -164,7 +164,7 @@ with `--consent-policy`, which re-checks consent per record before every write.
 
 ## Project status
 
-**Production/Stable** per the package classifier (version 7.6.0), with the honest gaps
+**Production/Stable** per the package classifier (version 7.6.1), with the honest gaps
 above. This project tracks its own implementation-vs.-plan status on purpose; see
 [`docs/ROADMAP_HONEST.md`](docs/ROADMAP_HONEST.md). Changes are tracked in
 [CHANGELOG.md](CHANGELOG.md).
