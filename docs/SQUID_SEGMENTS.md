@@ -64,12 +64,26 @@ enforce their own field allowlist before writing to Squid.
 The helper emits a plan, not HTTP calls:
 
 ```python
-from clusteraudiencekit.squid import segment_record, membership_record, write_plan
+from clusteraudiencekit.squid import consented_members, membership_record, segment_record, write_plan
 
-segment = segment_record(name="Champions", segment_type="rfm", member_count=42)
-member = membership_record(segment=segment["segmentId"], customer_id="customer-7")
-plan = write_plan([segment], [member])
+# Analytical (the default): metadata and counts only.
+report = segment_record(name="Champions", segment_type="rfm", member_count=42)
+plan = write_plan([report], [])
+
+# Activation: members filtered by their consent.v1 records first.
+segment = segment_record(
+    name="Champions", segment_type="rfm", member_count=42,
+    use="activation", purpose="advertising",
+)
+allowed = consented_members(champion_ids, consent_records, "advertising", vendor="meta")
+members = [membership_record(segment=segment["segmentId"], customer_id=c) for c in allowed["kept"]]
+plan = write_plan([segment], members)
 ```
+
+`write_plan` refuses memberships of an analytical segment. `consented_members`
+uses pyconsent's `evaluate` (`pip install "clusteraudiencekit[consent]"`): a
+customer without a record, or whose record denies or withdrew the purpose or
+the vendor, is left out and counted in `suppressed`.
 
 Each batch uses the same two-phase sequence:
 

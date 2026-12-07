@@ -13,6 +13,15 @@ Segments and membership are separate Squid custom objects:
 Membership records never carry email, phone or names. Consent is not encoded
 here; PyTagShield (or another consent authority) must decide whether activation
 is allowed before any write.
+
+Every segment declares its use:
+
+- ``analytical`` (the default): for reporting and analysis. Its metadata and
+  counts may be written, its memberships may not; ``write_plan`` refuses them.
+- ``activation``: memberships leave for a CRM or destination. The segment
+  names the consent purpose it is activated for, and members are filtered
+  with :func:`consented_members` (pyconsent's ``evaluate``) before they are
+  written.
 """
 
 from __future__ import annotations
@@ -25,6 +34,9 @@ from typing import Any, Iterable, Mapping, Sequence
 CONTRACT = "clusteraudiencekit.squid.segment.v1"
 SCHEMA_VERSION = "1"
 SEGMENT_TYPES = ("rfm", "cluster", "behavioral", "lookalike", "custom")
+SEGMENT_USES = ("analytical", "activation")
+# pyconsent purposes whose legal basis is consent and that send people out.
+ACTIVATION_PURPOSES = ("advertising", "personalization", "marketing_email", "marketing_calls", "sale_sharing")
 SEGMENT_OBJECT = "audienceSegments"
 MEMBERSHIP_OBJECT = "audienceSegmentMemberships"
 DEFAULT_BATCH_SIZE = 500
@@ -34,6 +46,7 @@ LIMITATIONS = [
     "ClusterAudienceKit does not perform Squid writes or hold Squid credentials.",
     "Records contain opaque customer ids only; no email, phone or name fields.",
     "Consent is not encoded in a record; PyTagShield remains the consent authority.",
+    "Only activation segments write memberships, after consented_members filtered them.",
     "Generated typed GraphQL for custom objects is not assumed; REST is the interim path.",
 ]
 
@@ -73,10 +86,22 @@ def segment_record(
     generated_at: str | None = None,
     segment: str | None = None,
     definition_hash: str | None = None,
+    use: str = "analytical",
+    purpose: str | None = None,
 ) -> dict[str, Any]:
-    """Build one ``audienceSegments`` record."""
+    """Build one ``audienceSegments`` record.
+
+    ``use`` is ``analytical`` (default) or ``activation``. An activation
+    segment needs ``purpose``, one of :data:`ACTIVATION_PURPOSES`.
+    """
     if member_count < 0:
         raise ValueError("member_count must be >= 0")
+    if use not in SEGMENT_USES:
+        raise ValueError(f"use must be one of {SEGMENT_USES}")
+    if use == "activation" and purpose not in ACTIVATION_PURPOSES:
+        raise ValueError(f"an activation segment needs purpose, one of {ACTIVATION_PURPOSES}")
+    if use == "analytical" and purpose is not None:
+        raise ValueError("an analytical segment has no activation purpose")
     segment = segment or segment_id(name, segment_type, definition_hash or "")
     record: dict[str, Any] = {
         "name": name.strip(),
@@ -86,10 +111,52 @@ def segment_record(
         "generatedAt": generated_at or _now_rfc3339(),
         "source": "clusteraudiencekit",
         "schemaVersion": SCHEMA_VERSION,
+        "segmentUse": use,
     }
+    if purpose:
+        record["activationPurpose"] = purpose
     if definition_hash:
         record["definitionHash"] = definition_hash
     return record
+
+
+def consented_members(
+    customer_ids: Iterable[str],
+    consent_records: Mapping[str, Any],
+    purpose: str,
+    *,
+    vendor: str | None = None,
+    now: datetime | None = None,
+) -> dict[str, Any]:
+    """Keep the customers whose ``consent.v1`` record permits ``purpose``.
+
+    ``consent_records`` maps customer id to that customer's latest record
+    (a dict or a pyconsent ``ConsentRecord``). A customer without a record
+    is dropped. Only ``ALLOW`` and ``RESTRICT`` pass, as in PyReverseETL's
+    consent check; memberships carry opaque ids only, so RESTRICT's
+    obligation to drop direct identifiers is already met. Returns the kept
+    ids and suppression counts by ``consent:<OUTCOME>:<reason>``; no consent
+    decision is stored in any record.
+    """
+    try:
+        from pyconsent import Destination, Policy, evaluate
+    except ImportError as exc:  # pragma: no cover - depends on environment
+        raise RuntimeError("consented_members needs pyconsent: pip install 'clusteraudiencekit[consent]'") from exc
+    if purpose not in ACTIVATION_PURPOSES:
+        raise ValueError(f"purpose must be one of {ACTIVATION_PURPOSES}")
+    # The vendor is checked as a destination of that vendor, so a record
+    # that does not grant the vendor keeps the member out.
+    policy = Policy(destinations={vendor: Destination(vendor, vendor=vendor)}) if vendor else Policy()
+    kept: list[str] = []
+    suppressed: dict[str, int] = {}
+    for customer_id in customer_ids:
+        decision = evaluate(consent_records.get(customer_id), purpose, vendor, policy=policy, now=now)
+        if decision.permits:
+            kept.append(customer_id)
+        else:
+            key = f"consent:{decision.outcome}:{decision.reason}"
+            suppressed[key] = suppressed.get(key, 0) + 1
+    return {"purpose": purpose, "vendor": vendor, "kept": kept, "suppressed": suppressed}
 
 
 def membership_record(
@@ -142,6 +209,8 @@ def manifest() -> dict[str, Any]:
         _field("generatedAt", "Generated At", "DATE_TIME"),
         _field("source", "Source", "TEXT"),
         _field("schemaVersion", "Schema Version", "TEXT"),
+        _field("segmentUse", "Segment Use", "TEXT"),
+        _field("activationPurpose", "Activation Purpose", "TEXT", nullable=True),
     ]
     membership_fields = [
         _field("membershipId", "Membership ID", "TEXT", unique=True, searchable=True),
@@ -219,6 +288,16 @@ def write_plan(
     """Build the two-phase lookup/upsert plan. No network calls are made."""
     if batch_size < 1 or batch_size > 5000:
         raise ValueError("batch_size must be in 1..=5000")
+    uses = {s.get("segmentId"): s.get("segmentUse", "analytical") for s in segments}
+    for member in memberships:
+        use = uses.get(member.get("segmentId"))
+        if use is None:
+            raise ValueError("every membership's segment must be in the same plan")
+        if use != "activation":
+            raise ValueError(
+                "memberships of an analytical segment are not written out; "
+                "build the segment with use='activation' and filter members with consented_members"
+            )
     segment_batches = list(_chunks(segments, batch_size))
     membership_batches = list(_chunks(memberships, batch_size))
     operations: list[dict[str, Any]] = []

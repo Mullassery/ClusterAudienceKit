@@ -109,6 +109,27 @@ The helper is pure data: no HTTP client, credentials or live writes. `customerId
 opaque, email-like values are rejected, and no consent decision is stored in a segment
 record.
 
+### Analytical and activation segments
+
+Every segment record declares `segmentUse`:
+
+| Use | What leaves | Consent |
+| --- | --- | --- |
+| `analytical` (default) | Segment metadata and counts. `write_plan` refuses its memberships | Not checked per person; covered by the analysis's own legal basis |
+| `activation` | Memberships too, for a CRM or a destination | The segment names a pyconsent purpose (`advertising`, `personalization`, `marketing_email`, `marketing_calls`, `sale_sharing`). `consented_members` keeps only customers whose `consent.v1` record permits it, and the vendor if one is given |
+
+```python
+segment = segment_record(name="Champions", segment_type="rfm", member_count=42,
+                         use="activation", purpose="advertising")
+allowed = consented_members(champion_ids, consent_records, "advertising", vendor="meta")
+# allowed["kept"] -> membership_record(...); allowed["suppressed"] -> counts by reason
+```
+
+`consented_members` needs `pip install "clusteraudiencekit[consent]"`. SQL exports
+(`export_segment_sql`) classify customers in the warehouse and are analytical. To
+activate them, export through [PyReverseETL](https://github.com/Mullassery/PyReverseETL)
+with `--consent-policy`, which re-checks consent per record before every write.
+
 ## What it is not
 
 - **Not external platform activation.** The library does not push segments to ad/CRM
@@ -143,7 +164,7 @@ record.
 
 ## Project status
 
-**Production/Stable** per the package classifier (version 7.5.3), with the honest gaps
+**Production/Stable** per the package classifier (version 7.6.0), with the honest gaps
 above. This project tracks its own implementation-vs.-plan status on purpose; see
 [`docs/ROADMAP_HONEST.md`](docs/ROADMAP_HONEST.md). Changes are tracked in
 [CHANGELOG.md](CHANGELOG.md).

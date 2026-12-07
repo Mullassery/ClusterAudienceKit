@@ -4,6 +4,22 @@ All notable changes to ClusterAudienceKit are documented here.
 
 ## [Unreleased]
 
+## [7.6.0] - 2026-12-07
+
+### Added
+- Analytical and activation segments. `segment_record(use=...)` sets `segmentUse`;
+  `analytical` is the default. An `activation` segment names a pyconsent purpose
+  (`activationPurpose`).
+- `consented_members()` keeps only customers whose `consent.v1` record permits the
+  activation purpose (and vendor), using pyconsent's `evaluate`; `[consent]` extra.
+- Two processing activities in `privacy/processing.yaml`: analytical and activation.
+
+### Changed
+- `write_plan` refuses memberships of analytical segments. Segments built without
+  `use` are analytical, so code that wrote memberships must now build them with
+  `use="activation"` and filter members with `consented_members`.
+- The Squid segment schema (still a proposed v1 contract) requires `segmentUse`.
+
 ## [7.5.3] - 2026-12-07
 
 ### Fixed

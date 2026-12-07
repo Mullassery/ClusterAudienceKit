@@ -77,6 +77,8 @@ def test_write_plan_batches_and_is_deterministic():
             segment_type="cluster",
             member_count=i,
             generated_at="2026-10-23T00:00:00Z",
+            use="activation",
+            purpose="advertising",
         )
         for i in range(3)
     ]
@@ -106,3 +108,70 @@ def test_schema_files_parse_and_require_stable_ids():
         schema = json.loads((ROOT / "schemas" / "squid" / "v1" / name).read_text())
         assert required in schema["required"]
         assert schema["additionalProperties"] is False
+
+
+def test_segments_are_analytical_by_default_and_memberships_stay_in():
+    segment = squid.segment_record(name="Champions", segment_type="rfm", member_count=1)
+    assert segment["segmentUse"] == "analytical"
+    assert "activationPurpose" not in segment
+    member = squid.membership_record(segment=segment["segmentId"], customer_id="c1")
+    assert squid.write_plan([segment], [])["operations"][0]["object"] == "audienceSegments"
+    try:
+        squid.write_plan([segment], [member])
+    except ValueError as error:
+        assert "analytical" in str(error)
+    else:
+        raise AssertionError("analytical memberships must not be written out")
+
+
+def test_activation_segments_need_a_consent_purpose():
+    for kwargs in ({"use": "activation"}, {"use": "activation", "purpose": "analytics"}, {"purpose": "advertising"}):
+        try:
+            squid.segment_record(name="X", segment_type="rfm", member_count=0, **kwargs)
+        except ValueError:
+            continue
+        raise AssertionError(f"accepted {kwargs}")
+
+
+def _record(subject, advertising="granted", status="active", revision=1):
+    rec = {
+        "schema": "consent.v1",
+        "consent_id": f"c-{subject}",
+        "subject_id": subject,
+        "source": "cmp",
+        "policy_version": "2026.1",
+        "consent_revision": revision,
+        "status": status,
+        "purposes": {"advertising": advertising},
+        "vendors": {"meta": "granted"},
+        "collected_at": "2026-01-01T00:00:00Z",
+        "effective_at": "2026-01-01T00:00:00Z",
+    }
+    if status == "withdrawn":
+        rec["withdrawn_at"] = "2026-02-01T00:00:00Z"
+    return rec
+
+
+def test_consented_members_filters_with_pyconsent():
+    import pytest
+
+    pytest.importorskip("pyconsent")
+    records = {
+        "c1": _record("c1"),
+        "c2": _record("c2", advertising="denied"),
+        "c3": _record("c3", status="withdrawn", revision=2),
+    }
+    result = squid.consented_members(["c1", "c2", "c3", "c4"], records, "advertising", vendor="meta")
+    assert result["kept"] == ["c1"]
+    assert sum(result["suppressed"].values()) == 3
+    assert any(k.startswith("consent:UNKNOWN") for k in result["suppressed"])
+    # The vendor is checked too.
+    records["c1"]["vendors"] = {"meta": "denied"}
+    assert squid.consented_members(["c1"], records, "advertising", vendor="meta")["kept"] == []
+    assert squid.consented_members(["c1"], records, "advertising")["kept"] == ["c1"]
+
+
+def test_segment_schema_declares_use():
+    schema = json.loads((ROOT / "schemas" / "squid" / "v1" / "segment.schema.json").read_text())
+    assert "segmentUse" in schema["required"]
+    assert schema["properties"]["segmentUse"]["enum"] == ["analytical", "activation"]

@@ -11,7 +11,8 @@
     "memberCount",
     "generatedAt",
     "source",
-    "schemaVersion"
+    "schemaVersion",
+    "segmentUse"
   ],
   "additionalProperties": false,
   "properties": {
@@ -20,7 +21,11 @@
       "format": "uuid",
       "description": "Existing Squid record id, added only after a segmentId lookup match."
     },
-    "name": {"type": "string", "minLength": 1, "maxLength": 200},
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    },
     "segmentId": {
       "type": "string",
       "pattern": "^cak_seg_[a-f0-9]{24}$",
@@ -28,16 +33,76 @@
     },
     "segmentType": {
       "type": "string",
-      "enum": ["rfm", "cluster", "behavioral", "lookalike", "custom"]
+      "enum": [
+        "rfm",
+        "cluster",
+        "behavioral",
+        "lookalike",
+        "custom"
+      ]
     },
-    "memberCount": {"type": "integer", "minimum": 0},
+    "memberCount": {
+      "type": "integer",
+      "minimum": 0
+    },
     "definitionHash": {
       "type": "string",
       "maxLength": 128,
       "description": "Optional hash of the segment definition/config for reproducibility."
     },
-    "generatedAt": {"type": "string", "format": "date-time"},
-    "source": {"type": "string", "const": "clusteraudiencekit"},
-    "schemaVersion": {"type": "string", "const": "1"}
-  }
+    "generatedAt": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "source": {
+      "type": "string",
+      "const": "clusteraudiencekit"
+    },
+    "schemaVersion": {
+      "type": "string",
+      "const": "1"
+    },
+    "segmentUse": {
+      "type": "string",
+      "enum": [
+        "analytical",
+        "activation"
+      ],
+      "description": "analytical segments write metadata only; activation segments also write consent-filtered memberships."
+    },
+    "activationPurpose": {
+      "type": "string",
+      "enum": [
+        "advertising",
+        "personalization",
+        "marketing_email",
+        "marketing_calls",
+        "sale_sharing"
+      ],
+      "description": "pyconsent purpose an activation segment is activated for."
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "segmentUse": {
+            "const": "activation"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "activationPurpose"
+        ]
+      },
+      "else": {
+        "not": {
+          "required": [
+            "activationPurpose"
+          ]
+        }
+      }
+    }
+  ]
 }
