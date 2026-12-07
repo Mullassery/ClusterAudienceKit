@@ -1,0 +1,32 @@
+# Processing declaration (PyPrivacyCore format).
+#
+# This states what the software does with personal data as shipped. Values
+# starting with TODO are decisions for whoever deploys it: the controller, the
+# legitimate interests assessment, processors and transfer mechanisms. CI runs
+# `pyprivacycore validate privacy/`, which reports each TODO as a warning. A
+# deployment copies this file, fills the TODOs, defines the named retention
+# policies and runs `pyprivacycore validate --deployment`. A clean run means
+# the declaration is complete, not that the processing is lawful.
+
+processing_activities:
+  - id: cak_customer_segmentation
+    repository: ClusterAudienceKit
+    controller: "TODO(controller): who runs the segmentation"
+    description: >-
+      A library that scores and segments customers (RFM, clustering, churn,
+      lifetime value) from transaction and behaviour data it is given. It
+      stores nothing itself; segments are exported as SQL or handed to
+      PyReverseETL and PyCustomerHub.
+    data_categories: [online_identifier, transactional, behavioural, inferred]
+    data_subject_categories: [customers]
+    purposes: [analytics, personalization]
+    legal_basis:
+      type: legitimate_interests
+      assessment_reference: "TODO(controller): legitimate interests assessment"
+    sources: [warehouse]
+    destinations: [PyReverseETL, PyCustomerHub]
+    retention: {policy: cak_segments}
+    international_transfers: {possible: false}
+    profiling: {enabled: true, automated_decision: false}
+    security:
+      pseudonymization: differential privacy and k-anonymity helpers available
