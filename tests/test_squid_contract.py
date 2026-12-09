@@ -171,6 +171,24 @@ def test_consented_members_filters_with_pyconsent():
     assert squid.consented_members(["c1"], records, "advertising")["kept"] == ["c1"]
 
 
+def test_consented_members_drops_restricted_customers(tmp_path, monkeypatch):
+    import pytest
+
+    pytest.importorskip("pyconsent")
+    pydsr = pytest.importorskip("pydsr", minversion="0.3.0")
+    key = "0123456789abcdef-test-key"
+    monkeypatch.setenv("PYDSR_ERASURE_KEY", key)
+    db = tmp_path / "erasure.db"
+    reg = pydsr.ErasureRegistry(str(db), key=key)
+    reg.restrict({"subject_id": "c2"}, "dsr_1", ["all"])
+    reg.restrict({"subject_id": "c3"}, "dsr_2", ["direct_marketing"])
+    reg.restrict({"subject_id": "c4"}, "dsr_3", ["analytics"])  # not this use
+    records = {c: _record(c) for c in ("c1", "c2", "c3", "c4")}
+    result = squid.consented_members(["c1", "c2", "c3", "c4"], records, "advertising", restrictions=db)
+    assert result["kept"] == ["c1", "c4"]
+    assert result["suppressed"] == {"restriction:direct_marketing": 2}
+
+
 def test_segment_schema_declares_use():
     schema = json.loads((ROOT / "schemas" / "squid" / "v1" / "segment.schema.json").read_text())
     assert "segmentUse" in schema["required"]

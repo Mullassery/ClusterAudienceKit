@@ -83,7 +83,11 @@ plan = write_plan([segment], members)
 `write_plan` refuses memberships of an analytical segment. `consented_members`
 uses pyconsent's `evaluate` (`pip install "clusteraudiencekit[consent]"`): a
 customer without a record, or whose record denies or withdrew the purpose or
-the vendor, is left out and counted in `suppressed`.
+the vendor, is left out and counted in `suppressed`. Pass `restrictions=` (a
+PyDSR 0.3+ registry or its path) to also leave out customers with an active
+restriction or an objection to direct marketing, counted as
+`restriction:direct_marketing`. Customer ids are looked up as PyDSR
+`subject_id`s (`restriction_kind=` to change that).
 
 Each batch uses the same two-phase sequence:
 

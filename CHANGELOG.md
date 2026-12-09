@@ -4,6 +4,10 @@ All notable changes to ClusterAudienceKit are documented here.
 
 ## [Unreleased]
 
+## [7.7.0] - 2026-12-09
+
+- `consented_members(restrictions=...)` drops customers with an active PyDSR restriction (Art. 18) or objection to direct marketing (Art. 21), counted as `restriction:direct_marketing`. The `[consent]` extra now includes `pydsr>=0.3`.
+
 ## [7.6.1] - 2026-12-07
 
 - Release: build macOS wheels on `macos-15`; GitHub no longer runs `macos-14`, so 7.6.0 never reached PyPI.

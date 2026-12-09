@@ -31,6 +31,8 @@ processing_activities:
     profiling: {enabled: true, automated_decision: false}
     security:
       pseudonymization: differential privacy and k-anonymity helpers available
+      encryption_at_rest: "not applicable: the library stores nothing; the warehouse it reads from and writes to decides"
+      access_control: "the calling process's own credentials to the warehouse"
 
   - id: cak_activation_segments
     repository: ClusterAudienceKit
@@ -39,7 +41,8 @@ processing_activities:
       Activation segments write memberships (opaque customer ids) to Squid or
       hand them to PyReverseETL. Each names a consent purpose, and members are
       kept only when their consent.v1 record permits it (consented_members,
-      pyconsent's evaluate).
+      pyconsent's evaluate) and no PyDSR restriction or objection to direct
+      marketing covers them.
     data_categories: [online_identifier, inferred]
     data_subject_categories: [customers]
     purposes: [advertising, personalization, marketing_email]
@@ -51,3 +54,5 @@ processing_activities:
     profiling: {enabled: true, automated_decision: false}
     security:
       pseudonymization: memberships carry opaque customer ids only
+      encryption_at_rest: "not applicable: the library stores nothing; Squid or PyReverseETL hold the memberships"
+      access_control: "the calling process's own Squid API key or PyReverseETL configuration"

@@ -127,6 +127,8 @@ def consented_members(
     *,
     vendor: str | None = None,
     now: datetime | None = None,
+    restrictions: Any = None,
+    restriction_kind: str = "subject_id",
 ) -> dict[str, Any]:
     """Keep the customers whose ``consent.v1`` record permits ``purpose``.
 
@@ -137,7 +139,20 @@ def consented_members(
     obligation to drop direct identifiers is already met. Returns the kept
     ids and suppression counts by ``consent:<OUTCOME>:<reason>``; no consent
     decision is stored in any record.
+
+    ``restrictions`` is a PyDSR registry (an ``ErasureRegistry`` or the path
+    of its file; PyDSR 0.3+). Customers with an active Art. 18 restriction
+    or an Art. 21 objection to direct marketing are dropped first, counted
+    as ``restriction:direct_marketing``. Customer ids are looked up as
+    ``restriction_kind`` identifiers (default ``subject_id``), so they must
+    be the ids the requests were filed under.
     """
+    if isinstance(restrictions, (str, bytes)) or hasattr(restrictions, "__fspath__"):
+        try:
+            from pydsr import ErasureRegistry
+        except ImportError as exc:  # pragma: no cover - depends on environment
+            raise RuntimeError("restrictions need pydsr>=0.3: pip install 'clusteraudiencekit[consent]'") from exc
+        restrictions = ErasureRegistry(str(restrictions))
     try:
         from pyconsent import Destination, Policy, evaluate
     except ImportError as exc:  # pragma: no cover - depends on environment
@@ -150,6 +165,11 @@ def consented_members(
     kept: list[str] = []
     suppressed: dict[str, int] = {}
     for customer_id in customer_ids:
+        # Every activation purpose is direct marketing; an objection to it
+        # or a full restriction keeps the customer out.
+        if restrictions is not None and restrictions.is_restricted(restriction_kind, customer_id, "direct_marketing"):
+            suppressed["restriction:direct_marketing"] = suppressed.get("restriction:direct_marketing", 0) + 1
+            continue
         decision = evaluate(consent_records.get(customer_id), purpose, vendor, policy=policy, now=now)
         if decision.permits:
             kept.append(customer_id)
