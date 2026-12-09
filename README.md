@@ -141,13 +141,11 @@ with `--consent-policy`, which re-checks consent per record before every write.
   scope.
 - **Not a scikit-learn wrapper.** The algorithms are real, independently unit-tested Rust
   implementations, not thin bindings over Python libraries.
-- **Not feature-scaling-aware by default.** `AudienceSegmenter` does no internal
-  standardization; on real data you should standardize recency/frequency/monetary yourself
-  before calling `.fit()` (see [Known issues](#known-issues)).
-- **K-Prototypes categorical support is partial.** `AudienceSegmenter.fit()` accepts only a
-  numeric feature matrix today, so selecting K-Prototypes through that class runs
-  numeric-only (effectively KMeans). The underlying Rust implementation does support mixed
-  data; it just isn't reachable from that Python entry point yet.
+- **Not feature-scaling-aware by default.** `AudienceSegmenter` itself does no internal
+  standardization. Scaling is opt-in through the `[preprocessing]` extra
+  (`fit_with_preprocessing` / `PreprocessingPipeline`, see
+  [Preprocessing before clustering](#preprocessing-before-clustering)); calling `.fit()` on
+  raw RFM values still clusters unscaled data without a warning.
 - **Six Rust modules are only partially exposed to Python.** Each has real, tested,
   stateless slices wired up: `temporal_analytics` (`forecast_segment_sizes`,
   `forecast_composition`, `simulate_what_if`, `reconstruct_segment_history`,
@@ -292,34 +290,22 @@ broadly agree on who a business's most valuable real customers are.
 
 ## Known issues
 
-Verified as of the last audit (October 2026):
+Verified 2026-12-09:
 
-- **The only wheel on PyPI is macOS ARM64 (`cp39-abi3`), plus an sdist.** A multi-platform
-  wheel-building CI workflow (`.github/workflows/wheels.yml`) builds and tests wheels on
-  Linux, macOS (arm64 + x86_64), and Windows, and is wired to publish via Trusted
-  Publishing on tagged releases; the PyPI-side Trusted Publisher still has to be configured
-  before that job can succeed.
-- **No internal feature standardization.** `AudienceSegmenter` does not standardize inputs,
-  and neither the quick-start example nor `assess_cluster_quality` warns about the
-  unscaled-KMeans failure described above. Standardize your features first on real data.
-- **K-Prototypes categorical support is partial** (numeric-only through
-  `AudienceSegmenter.fit()`; see above).
+- **No internal feature standardization.** `AudienceSegmenter.fit()` neither scales inputs
+  nor warns on unscaled data; use the optional preprocessing adapter or standardize
+  yourself.
 - **`v7.0.0` remains installable from PyPI despite a confirmed import-crashing bug.** If you
   have it pinned, upgrade to `>=7.2.0`.
-- **`cargo audit`: 1 open advisory with no fix available.** `anyhow` 1.0.102 has an
-  unsoundness advisory in `Error::downcast_mut()`
-  ([RUSTSEC-2026-0190](https://rustsec.org/advisories/RUSTSEC-2026-0190)); tracked in
-  [RepoIssues #34](../RepoIssues/issues/34).
-- **Two Rust utility functions are unimplemented stubs.** `pandas_to_arrow`/`arrow_to_pandas`
-  in `src/utils/conversions.rs` return `Err("Not implemented")`; they aren't called elsewhere
-  or exposed to Python.
+- **`cargo audit` is clean as of 2026-12-09** (0 vulnerabilities; informational
+  unmaintained/yanked warnings only). The unused `arrow`/`parquet` dependencies and the
+  never-called `pandas_to_arrow`/`arrow_to_pandas` stubs were removed.
 - **Six tested Rust modules are only partially wired to the Python API** — each exposes a
   small stateless slice, with the rest deferred (see "What it is not").
 
 ## Known issues and deferred work
 
 **Blocked / failed:**
-- Linux/Windows wheels.
 - CLV/churn validation against lifetimes/PyMC-Marketing.
 
 **Rejected / deferred:**
