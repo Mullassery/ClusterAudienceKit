@@ -38,7 +38,7 @@ processing_activities:
     repository: ClusterAudienceKit
     controller: "TODO(controller): who runs the segmentation"
     description: >-
-      Activation segments write memberships (opaque customer ids) to Squid or
+      Activation segments write memberships (opaque customer ids) to Squid-CRM or
       hand them to PyReverseETL. Each names a consent purpose, and members are
       kept only when their consent.v1 record permits it (consented_members,
       pyconsent's evaluate) and no PyDSR restriction or objection to direct
@@ -54,5 +54,5 @@ processing_activities:
     profiling: {enabled: true, automated_decision: false}
     security:
       pseudonymization: memberships carry opaque customer ids only
-      encryption_at_rest: "not applicable: the library stores nothing; Squid or PyReverseETL hold the memberships"
-      access_control: "the calling process's own Squid API key or PyReverseETL configuration"
+      encryption_at_rest: "not applicable: the library stores nothing; Squid-CRM or PyReverseETL hold the memberships"
+      access_control: "the calling process's own Squid-CRM API key or PyReverseETL configuration"

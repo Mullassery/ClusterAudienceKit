@@ -4,6 +4,15 @@ All notable changes to ClusterAudienceKit are documented here.
 
 ## [Unreleased]
 
+### Changed
+
+- The Squid-CRM contract module is renamed `clusteraudiencekit.squid` →
+  `clusteraudiencekit.squid_crm`, with its schemas in `schemas/squid-crm/v1/`,
+  docs in `docs/SQUID_CRM_SEGMENTS.md`, and contract id
+  `clusteraudiencekit.squid_crm.segment.v1` (the contract is still proposed and
+  has no live consumer). `import clusteraudiencekit.squid` still works and
+  emits a `DeprecationWarning`.
+
 ## [7.7.0] - 2026-12-09
 
 - `consented_members(restrictions=...)` drops customers with an active PyDSR restriction (Art. 18) or objection to direct marketing (Art. 21), counted as `restriction:direct_marketing`. The `[consent]` extra now includes `pydsr>=0.3`.
@@ -26,7 +35,7 @@ All notable changes to ClusterAudienceKit are documented here.
 - `write_plan` refuses memberships of analytical segments. Segments built without
   `use` are analytical, so code that wrote memberships must now build them with
   `use="activation"` and filter members with `consented_members`.
-- The Squid segment schema (still a proposed v1 contract) requires `segmentUse`.
+- The Squid-CRM segment schema (still a proposed v1 contract) requires `segmentUse`.
 
 ## [7.5.3] - 2026-12-07
 
@@ -91,7 +100,7 @@ All notable changes to ClusterAudienceKit are documented here.
   too-many-arguments lints) and removed the associated dead code. No
   behavior changes; verified with the full Rust and Python suites.
 - Modernized type annotations in `clusteraudiencekit/squid.py` so
-  `ruff check .` passes again after the Squid contract addition.
+  `ruff check .` passes again after the Squid-CRM contract addition.
 
 ## [7.4.2] - 2026-10-17
 

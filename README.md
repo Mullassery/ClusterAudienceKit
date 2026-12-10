@@ -95,15 +95,15 @@ date raises an error naming the customer, instead of being silently scored as ze
   k-anonymity suppression/generalization are real, tested primitives, not a compliance
   checkbox.
 
-## Squid segment contract
+## Squid-CRM segment contract
 
 Segment and membership output has a versioned Squid-CRM custom-object contract:
 
-- `schemas/squid/v1/segment.schema.json` — `audienceSegments`
-- `schemas/squid/v1/segment-membership.schema.json` — `audienceSegmentMemberships`
-- `clusteraudiencekit/squid.py` — stable ids, metadata manifest, record mapping,
+- `schemas/squid-crm/v1/segment.schema.json` — `audienceSegments`
+- `schemas/squid-crm/v1/segment-membership.schema.json` — `audienceSegmentMemberships`
+- `clusteraudiencekit/squid_crm.py` — stable ids, metadata manifest, record mapping,
   batched lookup/upsert plan and a deterministic `Idempotency-Key`
-- `docs/SQUID_SEGMENTS.md` — field definitions, sequence, acceptance checklist and limits
+- `docs/SQUID_CRM_SEGMENTS.md` — field definitions, sequence, acceptance checklist and limits
 
 The helper is pure data: no HTTP client, credentials or live writes. `customerId` is
 opaque, email-like values are rejected, and no consent decision is stored in a segment
@@ -135,8 +135,8 @@ with `--consent-policy`, which re-checks consent per record before every write.
 
 - **Not external platform activation.** The library does not push segments to ad/CRM
   platforms over HTTP. It does define a versioned Squid-CRM custom-object contract and a
-  pure-data lookup/upsert plan (`clusteraudiencekit/squid.py`,
-  `docs/SQUID_SEGMENTS.md`); Squid acceptance and a live write test remain pending.
+  pure-data lookup/upsert plan (`clusteraudiencekit/squid_crm.py`,
+  `docs/SQUID_CRM_SEGMENTS.md`); Squid-CRM acceptance and a live write test remain pending.
   B2B governance/workflow tooling, a dashboard UI, and a plugin framework are also out of
   scope.
 - **Not a scikit-learn wrapper.** The algorithms are real, independently unit-tested Rust

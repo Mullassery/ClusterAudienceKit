@@ -12,7 +12,7 @@
   - Enterprise features: differential privacy, k-anonymity, multi-dialect SQL export
   - Real-time streaming segmentation and drift detection
   - Extensive cohort/lifecycle/trend/forecasting capabilities
-  - Squid CRM integration schema
+  - Squid-CRM integration schema
 - **Current Gaps:** API documentation completeness, broader language bindings, cloud deployment patterns, UI/visualization layer, performance benchmarks published
 
 ## Competitive Landscape Analysis

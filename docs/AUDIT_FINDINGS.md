@@ -6,13 +6,13 @@
 - **Version**: 7.5.2 (Cargo.toml/pyproject)
 - **License**: Apache-2.0
 - **Status**: Production/Stable (PyPI `clusteraudiencekit`)
-- **Purpose**: RFM, clustering (KMeans/K-Prototypes), churn/CLV, cohort/lifecycle, lookalike, drift, streaming, privacy (DP/k-anonymity), SQL export (8 dialects), revenue/price intelligence, neural net regressor, Squid CRM schema contract
+- **Purpose**: RFM, clustering (KMeans/K-Prototypes), churn/CLV, cohort/lifecycle, lookalike, drift, streaming, privacy (DP/k-anonymity), SQL export (8 dialects), revenue/price intelligence, neural net regressor, Squid-CRM schema contract
 
 ## Architecture
 - **Core**: Rust engine in `src/engine/` with 30+ modules (rfm, clustering, k_estimation, quality_metrics, churn_prediction, clv, privacy, streaming, drift_detection, lookalike, cohorts, lifecycle, behavioral, temporal_analytics, profiling, segment_intelligence, revenue_intelligence, price_intelligence, neural_networks, pattern_discovery, governance, b2b_*, activation*, dashboard, plugins, algorithms, segments, sql_export)
-- **Bindings**: `src/python.rs` (PyO3 classes/functions), `src/lib.rs` exposes module, `clusteraudiencekit/` contains Python package layer (`__init__.py`, `squid.py`, etc.)
+- **Bindings**: `src/python.rs` (PyO3 classes/functions), `src/lib.rs` exposes module, `clusteraudiencekit/` contains Python package layer (`__init__.py`, `squid_crm.py`, etc.)
 - **Utils**: conversions/validation
-- **Data/Contracts**: `schemas/squid/v1/` for Squid CRM segment/membership JSON schemas
+- **Data/Contracts**: `schemas/squid-crm/v1/` for Squid-CRM segment/membership JSON schemas
 
 ## Entry Points
 - Python: `import clusteraudiencekit` via compiled extension; high-level functions/classes listed in README (calculate_rfm, kmeans, ChurnPrediction, CustomerLTV, export_segment_sql, PyPrivacyBudget, PyStreamingSegmentationEngine, etc.)
@@ -24,14 +24,14 @@
 
 ## Module Structure
 - Large monorepo-like Rust engine with comprehensive feature set across marketing analytics domains
-- Python package mirrors/extends with Squid integration helpers
+- Python package mirrors/extends with Squid-CRM integration helpers
 - Schemas present for CRM contract
 
 ## Data/State/APIs/Contracts
 - In-memory computations over numpy arrays; Arrow/Parquet deps present (possibly for I/O/export paths)
 - SQL generation with dialect support (8) and claims of injection-safety
 - Privacy primitives (Laplace/Gaussian noise, k-anonymity)
-- Squid v1 schema contract defined
+- Squid-CRM v1 schema contract defined
 
 ## Security Observations
 - SQL export claims injection-safe (worth verifying implementation)

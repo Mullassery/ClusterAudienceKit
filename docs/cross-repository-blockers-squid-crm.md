@@ -11,9 +11,9 @@ Reference pin: `twentyhq/twenty@08a0e5f1ee2e7db7c1e6ef3aeec9bcef731f4e98`
 
 ## 1. The blocker
 
-**Status:** PARTIAL — ClusterAudienceKit has defined the versioned Squid
+**Status:** PARTIAL — ClusterAudienceKit has defined the versioned Squid-CRM
 custom-object contract, schemas and pure-data write plan. There is still no HTTP
-client or live Squid write; Squid acceptance and the live test remain. External
+client or live Squid-CRM write; Squid-CRM acceptance and the live test remain. External
 platform activation stays deliberately out of scope for the engine.
 
 ## 2. The two sides
@@ -32,8 +32,8 @@ platform activation stays deliberately out of scope for the engine.
 1. **Custom-object schema.** Two objects:
    `audienceSegments` (`segmentId` unique) and
    `audienceSegmentMemberships` (`membershipId` unique). Schemas live in
-   `schemas/squid/v1/segment.schema.json` and
-   `schemas/squid/v1/segment-membership.schema.json`.
+   `schemas/squid-crm/v1/segment.schema.json` and
+   `schemas/squid-crm/v1/segment-membership.schema.json`.
 2. **Activation path.** Direct custom-object REST is the reference path via a
    pure-data plan; a future adapter may also use PyReverseETL. The engine itself
    still does not perform external activation.
@@ -63,16 +63,16 @@ platform activation stays deliberately out of scope for the engine.
 ## 5. Owner of next move
 
 **ClusterAudienceKit:** defined the contract, schemas, manifest and write plan
-in `clusteraudiencekit/squid.py` and `docs/SQUID_SEGMENTS.md`.
+in `clusteraudiencekit/squid_crm.py` and `docs/SQUID_CRM_SEGMENTS.md`.
 **Squid-CRM:** must accept/amend the metadata contract and run the live
 create/update/retry/conflict test.
 
 ## 6. Related blockers
 
-- **PyReverseETL + Squid:** activation payload + idempotency header — the
+- **PyReverseETL + Squid-CRM:** activation payload + idempotency header — the
   PyReverseETL side is implemented (person/company create path); custom-object
   flow is not yet wired through it.
-- **PyTagShield + Squid:** consent decision contract — may affect whether
+- **PyTagShield + Squid-CRM:** consent decision contract — may affect whether
   segment data carries consent metadata.
-- **PyCustomerHub + Squid:** shared event-schema contract — gates webhook
+- **PyCustomerHub + Squid-CRM:** shared event-schema contract — gates webhook
   delivery to the CDP.

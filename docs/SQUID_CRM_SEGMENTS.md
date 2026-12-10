@@ -1,8 +1,8 @@
-# Squid segment contract v1
+# Squid-CRM segment contract v1
 
-- **Status:** defined on the ClusterAudienceKit side; Squid acceptance and a live
+- **Status:** defined on the ClusterAudienceKit side; Squid-CRM acceptance and a live
   write test remain pending.
-- **Contract ID:** `clusteraudiencekit.squid.segment.v1`
+- **Contract ID:** `clusteraudiencekit.squid_crm.segment.v1`
 - **Owner:** ClusterAudienceKit for the output schema and record mapping;
   Squid-CRM for metadata acceptance and live verification.
 - **Scope:** segment metadata and opaque membership only. External activation
@@ -13,7 +13,7 @@
 
 Segments and memberships have different cardinality and update cadence. Writing
 one object per segment and one object per membership avoids duplicating segment
-metadata across every member and lets Squid update either side independently.
+metadata across every member and lets Squid-CRM update either side independently.
 
 | Object | Purpose | Stable key |
 |---|---|---|
@@ -25,12 +25,12 @@ authority) remains responsible for deciding whether a write is allowed.
 
 ## Record schemas
 
-- [`schemas/squid/v1/segment.schema.json`](../schemas/squid/v1/segment.schema.json)
-- [`schemas/squid/v1/segment-membership.schema.json`](../schemas/squid/v1/segment-membership.schema.json)
+- [`schemas/squid-crm/v1/segment.schema.json`](../schemas/squid-crm/v1/segment.schema.json)
+- [`schemas/squid-crm/v1/segment-membership.schema.json`](../schemas/squid-crm/v1/segment-membership.schema.json)
 
 ### `audienceSegments`
 
-| Field | Squid type | Required | Unique | Notes |
+| Field | Squid-CRM type | Required | Unique | Notes |
 |---|---|---|---|---|
 | `name` | auto | yes | no | Squid's automatic name field |
 | `segmentId` | TEXT | yes | yes | Stable identity |
@@ -43,7 +43,7 @@ authority) remains responsible for deciding whether a write is allowed.
 
 ### `audienceSegmentMemberships`
 
-| Field | Squid type | Required | Unique | Notes |
+| Field | Squid-CRM type | Required | Unique | Notes |
 |---|---|---|---|---|
 | `name` | auto | yes | no | `<segmentId>:<customerId>` |
 | `membershipId` | TEXT | yes | yes | Stable identity |
@@ -57,14 +57,14 @@ authority) remains responsible for deciding whether a write is allowed.
 
 `customerId` values containing `@` are rejected by the contract helper so an
 email address cannot accidentally become a membership key. Callers must still
-enforce their own field allowlist before writing to Squid.
+enforce their own field allowlist before writing to Squid-CRM.
 
 ## Write plan
 
 The helper emits a plan, not HTTP calls:
 
 ```python
-from clusteraudiencekit.squid import consented_members, membership_record, segment_record, write_plan
+from clusteraudiencekit.squid_crm import consented_members, membership_record, segment_record, write_plan
 
 # Analytical (the default): metadata and counts only.
 report = segment_record(name="Champions", segment_type="rfm", member_count=42)
@@ -94,7 +94,7 @@ Each batch uses the same two-phase sequence:
 1. Look up the stable id:
    `GET /rest/audienceSegments?filter=segmentId[eq]:<segmentId>&limit=1`
    or `GET /rest/audienceSegmentMemberships?filter=membershipId[eq]:<membershipId>&limit=1`.
-2. Add the existing Squid record `id` when the lookup matches.
+2. Add the existing Squid-CRM record `id` when the lookup matches.
 3. `POST /rest/audienceSegments/upsert` or
    `POST /rest/audienceSegmentMemberships/upsert`.
 4. Send
@@ -104,14 +104,14 @@ Each batch uses the same two-phase sequence:
 
 Default batch size is 500 records per object, configurable from 1 to 5000.
 
-## Squid acceptance checklist
+## Squid-CRM acceptance checklist
 
 1. Create both custom objects and the declared fields from `manifest()`.
 2. Enforce uniqueness for `segmentId` and `membershipId` within a workspace.
 3. Confirm `filter=<field>[eq]:<value>` lookup behavior and the batch-upsert
    response shape on a live/test workspace.
 4. Confirm the API key needs create/update capability.
-5. Run create, update, retry and body-hash-conflict cases against a live Squid
+5. Run create, update, retry and body-hash-conflict cases against a live Squid-CRM
    instance.
 
 ## Explicit non-goals
