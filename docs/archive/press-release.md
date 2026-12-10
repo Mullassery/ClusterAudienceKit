@@ -80,7 +80,7 @@ pip install clusteraudiencekit
 
 **Tags:** `python, marketing, datascience, opensource`
 
-**Canonical URL:** `https://github.com/Mullassery/clusteraudiencekit`
+**Canonical URL:** `https://github.com/Mullassery/ClusterAudienceKit`
 
 ---
 
@@ -468,7 +468,7 @@ The problem it solves: sklearn's silhouette_score takes 2.7 hours at 100k
 customers (O(n²)). ClusterAudienceKit targets <130ms at the same scale.
 
 pip install clusteraudiencekit  
-MIT licensed. GitHub: github.com/Mullassery/clusteraudiencekit
+MIT licensed. GitHub: github.com/Mullassery/ClusterAudienceKit
 
 Topics: Developer Tools, Open Source, Marketing, Data Science, Python
 

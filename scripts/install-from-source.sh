@@ -40,7 +40,7 @@ echo ""
 # Clone if needed
 if [ ! -d "ClusterAudienceKit" ]; then
     echo "📥 Cloning ClusterAudienceKit repository..."
-    git clone https://github.com/Mullassery/clusteraudiencekit.git
+    git clone https://github.com/Mullassery/ClusterAudienceKit.git
 fi
 
 cd ClusterAudienceKit

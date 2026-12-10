@@ -26,6 +26,6 @@ $PYTHON_CMD -c "from clusteraudiencekit import AudienceSegmenter; print('✅ Clu
 
 echo ""
 echo "📚 Next steps:"
-echo "1. Check the documentation: https://github.com/Mullassery/clusteraudiencekit"
+echo "1. Check the documentation: https://github.com/Mullassery/ClusterAudienceKit"
 echo "2. Run examples: python examples/basic_segmentation.py"
 echo "3. Import and use: from clusteraudiencekit import AudienceSegmenter"

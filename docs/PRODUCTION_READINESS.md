@@ -1,6 +1,6 @@
 # Production Readiness Assessment: ClusterAudienceKit
 
-**Repository:** /Users/georgimullassery/Desktop/Projects/ClusterAudienceKit
+**Repository:** https://github.com/Mullassery/ClusterAudienceKit
 **Assessment Date:** 2026-10-27T06:21:10Z
 **Assessment Type:** Read-only audit (no source code modifications)
 

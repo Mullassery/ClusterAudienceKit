@@ -24,6 +24,6 @@ python -c "from clusteraudiencekit import AudienceSegmenter; print('✅ ClusterA
 
 Write-Host ""
 Write-Host "📚 Next steps:" -ForegroundColor Blue
-Write-Host "1. Check the documentation: https://github.com/Mullassery/clusteraudiencekit"
+Write-Host "1. Check the documentation: https://github.com/Mullassery/ClusterAudienceKit"
 Write-Host "2. Run examples: python examples/basic_segmentation.py"
 Write-Host "3. Import and use: from clusteraudiencekit import AudienceSegmenter"
