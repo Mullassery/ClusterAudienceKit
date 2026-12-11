@@ -6,7 +6,7 @@ future release.
 """
 import warnings
 
-from clusteraudiencekit.squid_crm import *  # noqa: F401,F403
+from clusteraudiencekit.squid_crm import *
 
 warnings.warn(
     "clusteraudiencekit.squid is deprecated; import clusteraudiencekit.squid_crm instead",
