@@ -1,6 +1,6 @@
 [package]
 name = "clusteraudiencekit"
-version = "7.7.0"
+version = "7.8.0"
 edition = "2021"
 authors = ["Georgi Mammen Mullassery <mullassery@gmail.com>"]
 license = "Apache-2.0"

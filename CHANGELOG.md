@@ -4,6 +4,8 @@ All notable changes to ClusterAudienceKit are documented here.
 
 ## [Unreleased]
 
+## [7.8.0] - 2026-12-14
+
 ### Changed
 
 - The Squid-CRM contract module is renamed `clusteraudiencekit.squid` →
