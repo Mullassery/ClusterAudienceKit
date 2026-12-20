@@ -129,7 +129,7 @@ pub fn calculate_rfm(
     apply_scoring(&mut scores, config.scoring_method)?;
 
     // Add segment classification
-    classify_segments(&mut scores)?;
+    classify_segments(&mut scores, config.scoring_method)?;
 
     Ok(scores)
 }
@@ -280,43 +280,69 @@ where
     F: Fn(&RFMScore) -> f64,
     G: Fn(&mut RFMScore) -> &mut u32,
 {
-    // Sort by dimension value
+    // Best first, and in a fixed order between equals.
     scores.sort_by(|a, b| {
-        getter(b)
-            .partial_cmp(&getter(a))
-            .unwrap_or(std::cmp::Ordering::Equal)
+        rankable(getter(b))
+            .total_cmp(&rankable(getter(a)))
+            .then_with(|| a.customer_id.cmp(&b.customer_id))
     });
 
-    let total = scores.len() as f64;
-    let max_score = match method {
-        ScoringMethod::Quintile => 5,
-        ScoringMethod::Decile => 10,
-        ScoringMethod::Percentile => 100,
-    };
-
-    for (idx, score) in scores.iter_mut().enumerate() {
-        let percentile = (idx as f64) / total;
+    let total = scores.len();
+    let mut start = 0;
+    while start < total {
+        let value = rankable(getter(&scores[start]));
+        let tied = scores[start..]
+            .iter()
+            .take_while(|s| rankable(getter(s)) == value)
+            .count();
+        // Share of customers this group is better than, counting its own
+        // members as half, so that equal values always score the same.
+        let worse = (total - start - tied) as f64;
+        let standing = (worse + tied as f64 / 2.0) / total as f64;
         let rank = match method {
-            ScoringMethod::Quintile => (percentile * 5.0).ceil() as u32,
-            ScoringMethod::Decile => (percentile * 10.0).ceil() as u32,
-            ScoringMethod::Percentile => ((1.0 - percentile) * 100.0) as u32,
+            ScoringMethod::Quintile => ((standing * 5.0) as u32 + 1).min(5),
+            ScoringMethod::Decile => ((standing * 10.0) as u32 + 1).min(10),
+            ScoringMethod::Percentile => (standing * 100.0) as u32,
+        };
+        for score in &mut scores[start..start + tied] {
+            *setter(score) = rank;
         }
-        .max(1)
-        .min(max_score);
-
-        *setter(score) = rank;
+        start += tied;
     }
 
     Ok(())
 }
 
-fn classify_segments(scores: &mut [RFMScore]) -> Result<()> {
-    for score in scores {
-        let r = score.recency_score;
-        let f = score.frequency_score;
-        let m = score.monetary_score;
+/// A value that is not a number ranks last instead of first, and `-0.0`
+/// equals `0.0`.
+fn rankable(value: f64) -> f64 {
+    if value.is_nan() {
+        f64::NEG_INFINITY
+    } else {
+        value + 0.0
+    }
+}
 
-        score.rfm_segment = segment_for_scores(r, f, m).to_string();
+/// Lowest score that counts as "high": the top 40% on every scale.
+fn high_score(method: ScoringMethod) -> u32 {
+    match method {
+        ScoringMethod::Quintile => 4,
+        ScoringMethod::Decile => 7,
+        ScoringMethod::Percentile => 60,
+    }
+}
+
+fn classify_segments(scores: &mut [RFMScore], method: ScoringMethod) -> Result<()> {
+    let high = high_score(method);
+    // `segment_for_scores` takes 1-5 scores and only asks whether each is high.
+    let on_five = |score: u32| if score >= high { 5 } else { 1 };
+    for score in scores {
+        score.rfm_segment = segment_for_scores(
+            on_five(score.recency_score),
+            on_five(score.frequency_score),
+            on_five(score.monetary_score),
+        )
+        .to_string();
     }
 
     Ok(())
@@ -559,6 +585,73 @@ mod tests {
         assert!(scores[0].monetary_score > 0);
     }
 
+    /// `n` customers, c00 the best on every axis and the rest in order.
+    fn ranked(n: usize, method: ScoringMethod) -> Vec<RFMScore> {
+        let transactions = (0..n)
+            .flat_map(|i| {
+                (0..n - i).map(move |_| Transaction {
+                    customer_id: format!("c{i:02}"),
+                    date: (Utc::now() - Duration::days(i as i64)).to_rfc3339(),
+                    amount: 100.0,
+                })
+            })
+            .collect();
+        let config = RFMConfig {
+            scoring_method: method,
+            ..RFMConfig::default()
+        };
+        let mut scores = calculate_rfm(transactions, &config, 1).unwrap();
+        scores.sort_by(|a, b| a.customer_id.cmp(&b.customer_id));
+        scores
+    }
+
+    #[test]
+    fn better_customers_score_higher() {
+        let scores = ranked(10, ScoringMethod::Quintile);
+        for get in [
+            |s: &RFMScore| s.recency_score,
+            |s: &RFMScore| s.frequency_score,
+            |s: &RFMScore| s.monetary_score,
+        ] {
+            let got: Vec<u32> = scores.iter().map(get).collect();
+            assert_eq!(got, [5, 5, 4, 4, 3, 3, 2, 2, 1, 1]);
+        }
+        assert_eq!(scores[0].rfm_segment, "Champions");
+        assert_eq!(scores[9].rfm_segment, "Lost");
+    }
+
+    #[test]
+    fn every_scale_gives_the_same_segments() {
+        for method in [
+            ScoringMethod::Quintile,
+            ScoringMethod::Decile,
+            ScoringMethod::Percentile,
+        ] {
+            let scores = ranked(20, method);
+            let champions = scores
+                .iter()
+                .filter(|s| s.rfm_segment == "Champions")
+                .count();
+            assert_eq!(champions, 8, "{method:?}: the top 40%");
+            assert!(scores[..8].iter().all(|s| s.rfm_segment == "Champions"));
+            assert!(scores[8..].iter().all(|s| s.rfm_segment == "Lost"));
+        }
+    }
+
+    #[test]
+    fn equal_customers_score_the_same() {
+        let date = Utc::now().to_rfc3339();
+        let transactions = (0..10)
+            .map(|i| Transaction {
+                customer_id: format!("c{i}"),
+                date: date.clone(),
+                amount: 20.0,
+            })
+            .collect();
+        let scores = calculate_rfm(transactions, &RFMConfig::default(), 1).unwrap();
+        assert!(scores.iter().all(|s| s.rfm_rank() == "333"));
+    }
+
     #[test]
     fn test_segment_classification() {
         let mut scores = vec![RFMScore {
@@ -572,7 +665,7 @@ mod tests {
             rfm_segment: String::new(),
         }];
 
-        classify_segments(&mut scores).unwrap();
+        classify_segments(&mut scores, ScoringMethod::Quintile).unwrap();
         assert_eq!(scores[0].rfm_segment, "Champions");
     }
 

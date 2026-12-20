@@ -58,7 +58,7 @@ real, tested Rust logic exposed through the compiled Python extension
 ### One RFM taxonomy, in process and in the warehouse
 
 `calculate_rfm` assigns every customer one of **8 classifier segments**. A score of 4 or 5
-counts as "high" on each axis:
+counts as "high" on each axis (7 or more with `decile`, 60 or more with `percentile`):
 
 | Segment (`RFMScore.rfm_segment`) | SQL export key | R | F | M |
 | --- | --- | --- | --- | --- |
@@ -73,7 +73,7 @@ counts as "high" on each axis:
 
 `export_segment_sql` derives the WHERE clause for these 8 from the same rule, so running
 the exported SQL over a table of stored R/F/M scores returns exactly the customers
-`calculate_rfm` put in that segment. Rows are labelled with the name you pass (the key
+`calculate_rfm` put in that segment. It expects the default 1-5 (`quintile`) scores. Rows are labelled with the name you pass (the key
 or the display name both work). The SQL exporter also offers 5 extra, overlapping
 marketing views that the classifier never assigns: `CannotLose`, `AboutToSleep`,
 `NewCustomers`, `AtRiskSleeping` and `Hibernating`. Use them for targeting, not as
