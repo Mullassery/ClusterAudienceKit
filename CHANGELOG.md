@@ -4,6 +4,17 @@ All notable changes to ClusterAudienceKit are documented here.
 
 ## [Unreleased]
 
+### Fixed
+
+- `calculate_rfm` scored customers upside down with the default `quintile` method and
+  with `decile`: the best got 1 and were labelled `Lost`. Higher is now better on every
+  scale, as documented. **Scores and segments change; recompute any you have stored.**
+- `decile` and `percentile` scores are compared with a threshold for their own scale
+  (7 and 60, the same top 40% as 4 on the 1-5 scale). `percentile` used to label almost
+  everyone a Champion.
+- Customers with equal values now get equal scores, and a value that is not a number
+  ranks last.
+
 ## [7.8.0] - 2026-12-14
 
 ### Changed
