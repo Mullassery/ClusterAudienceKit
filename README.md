@@ -2,10 +2,19 @@
 
 **Rust-powered customer segmentation with a Python API: RFM analysis, clustering, churn scoring, CLV, and privacy-aware audience tooling in one dependency.**
 
-[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
-[![PyPI](https://img.shields.io/pypi/v/clusteraudiencekit)](https://pypi.org/project/clusteraudiencekit/)
-[![Python 3.8+](https://img.shields.io/badge/Python-3.8%2B-blue)](https://www.python.org)
-[![Tests](https://img.shields.io/github/actions/workflow/status/Mullassery/ClusterAudienceKit/tests.yml?label=tests)](../ClusterAudienceKit/actions)
+<!-- badges:start -->
+[![PyPI Version](https://img.shields.io/pypi/v/clusteraudiencekit?logo=pypi&logoColor=white)](https://pypi.org/project/clusteraudiencekit/)
+[![PyPI Downloads](https://img.shields.io/pypi/dm/clusteraudiencekit?label=downloads%2Fmonth&logo=pypi&logoColor=white)](https://pypistats.org/packages/clusteraudiencekit)
+[![Python Versions](https://img.shields.io/pypi/pyversions/clusteraudiencekit?logo=python&logoColor=white)](https://pypi.org/project/clusteraudiencekit/)
+[![License](https://img.shields.io/github/license/Mullassery/ClusterAudienceKit)](https://github.com/Mullassery/ClusterAudienceKit/blob/main/LICENSE)
+
+[![CI](https://github.com/Mullassery/ClusterAudienceKit/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Mullassery/ClusterAudienceKit/actions/workflows/ci.yml)
+
+[![GitHub Stars](https://img.shields.io/github/stars/Mullassery/ClusterAudienceKit?style=social)](https://github.com/Mullassery/ClusterAudienceKit/stargazers)
+[![GitHub Forks](https://img.shields.io/github/forks/Mullassery/ClusterAudienceKit?style=social)](https://github.com/Mullassery/ClusterAudienceKit/forks)
+[![Last Commit](https://img.shields.io/github/last-commit/Mullassery/ClusterAudienceKit)](https://github.com/Mullassery/ClusterAudienceKit/commits/main)
+[![Open Issues](https://img.shields.io/github/issues/Mullassery/ClusterAudienceKit)](https://github.com/Mullassery/ClusterAudienceKit/issues)
+<!-- badges:end -->
 
 ## What it is
 
