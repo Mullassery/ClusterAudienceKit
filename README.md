@@ -177,6 +177,22 @@ above. This project tracks its own implementation-vs.-plan status on purpose; se
 [`docs/ROADMAP_HONEST.md`](docs/ROADMAP_HONEST.md). Changes are tracked in
 [CHANGELOG.md](CHANGELOG.md).
 
+## What is tested
+
+**Well**: automated tests run the real code, including failures, against the real database or service it needs. **Partly**: only some paths are tested, or a local stand-in replaces the outside service. **No**: no automated test runs it. Try anything not marked **Well** with your own setup before you rely on it.
+
+| Area | Tested | How | Not tested |
+|---|---|---|---|
+| RFM, clustering, number of groups, quality scores | **Well** | Rust and Python tests with known answers | Very large customer files |
+| Churn, lifetime value, drift, lookalikes, cohorts | **Well** | Rust and Python tests with known answers | How well the predictions hold for your customers |
+| Preprocessing | **Well** | Python tests | No known gap |
+| SQL export, eight dialects | **Partly** | The text of the SQL, and unsafe names | Running it on a real warehouse |
+| Privacy budget, noise, k-anonymity | **Partly** | Rust tests | An independent review of the privacy maths |
+| Streaming groups | **Partly** | Rust tests in memory | A real event stream |
+| Squid-CRM contract | **Partly** | The shape of each record | A running Squid-CRM |
+
+Last checked: 2026-12-23.
+
 ## Installation
 
 ```bash
