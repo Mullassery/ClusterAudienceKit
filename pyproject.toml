@@ -94,7 +94,6 @@ Documentation = "https://github.com/Mullassery/ClusterAudienceKit#readme"
 "Bug Tracker" = "https://github.com/Mullassery/ClusterAudienceKit/issues"
 Changelog = "https://github.com/Mullassery/ClusterAudienceKit/releases"
 "Source Code" = "https://github.com/Mullassery/ClusterAudienceKit/tree/main"
-Discussions = "https://github.com/Mullassery/ClusterAudienceKit/discussions"
 
 [tool.maturin]
 features = ["pyo3/extension-module"]
