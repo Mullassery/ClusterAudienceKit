@@ -34,6 +34,18 @@ pub struct KMeansResult {
     pub n_iter: usize,
 }
 
+/// Refuse NaN and infinite values with a normal error. They used to reach
+/// `gen_range(0.0..total)` in k-means++ with a NaN total, which panics
+/// (a PanicException in Python).
+fn ensure_finite(data: &Array2<f64>, what: &str) -> Result<()> {
+    if let Some(((row, col), value)) = data.indexed_iter().find(|(_, v)| !v.is_finite()) {
+        return Err(ClusterAudienceKitError::DataValidation(format!(
+            "{what} contains a non-finite value ({value}) at row {row}, column {col}"
+        )));
+    }
+    Ok(())
+}
+
 fn squared_euclidean(a: &[f64], b: &[f64]) -> f64 {
     a.iter().zip(b.iter()).map(|(x, y)| (x - y).powi(2)).sum()
 }
@@ -102,6 +114,12 @@ fn kmeans_plus_plus_init(
             // All remaining points coincide with an existing center; any
             // point is as good as any other.
             rng.gen_range(0..n)
+        } else if !total.is_finite() {
+            // Finite inputs whose squared distances overflow: sampling from
+            // an infinite total would panic, so take the farthest point.
+            (0..n)
+                .max_by(|&a, &b| min_dist_sq[a].total_cmp(&min_dist_sq[b]))
+                .unwrap_or(0)
         } else {
             let target = rng.gen_range(0.0..total);
             let mut cumulative = 0.0;
@@ -161,6 +179,7 @@ pub fn kmeans(
             "n_clusters ({n_clusters}) cannot exceed number of data points ({n})"
         )));
     }
+    ensure_finite(data, "data")?;
 
     // Run the actual Lloyd's-algorithm loop inside a scoped thread pool
     // sized per `n_jobs`, rather than always falling back to rayon's
@@ -214,7 +233,7 @@ pub fn kmeans(
                                 data.row(b).as_slice().unwrap(),
                                 centers.row(labels[b]).as_slice().unwrap(),
                             );
-                            da.partial_cmp(&db).unwrap()
+                            da.total_cmp(&db)
                         })
                         .unwrap();
                     new_centers.row_mut(c).assign(&data.row(farthest));
@@ -358,6 +377,7 @@ pub fn kprototypes(
             ));
         }
     }
+    ensure_finite(numeric_data, "numeric_data")?;
 
     // As in kmeans(), the actual clustering work (dominated by the
     // per-iteration parallel assignment loop below) runs inside a scoped
@@ -528,6 +548,7 @@ impl MiniBatchKMeans {
         if chunk.nrows() == 0 {
             return Ok(());
         }
+        ensure_finite(chunk, "chunk")?;
 
         if !self.initialized {
             if chunk.nrows() < self.n_clusters {
@@ -596,6 +617,7 @@ pub fn assign_to_clusters(data: &Array2<f64>, centers: &Array2<f64>) -> Result<V
             centers.ncols()
         )));
     }
+    ensure_finite(data, "data")?;
     Ok((0..data.nrows())
         .map(|i| nearest_center(data.row(i).as_slice().unwrap(), centers).0)
         .collect())
@@ -872,5 +894,30 @@ mod tests {
         assert_eq!(labels[0], labels[1]);
         assert_eq!(labels[2], labels[3]);
         assert_ne!(labels[0], labels[2]);
+    }
+}
+
+#[cfg(test)]
+mod non_finite_tests {
+    use super::*;
+    use ndarray::array;
+
+    #[test]
+    fn nan_and_infinite_input_is_an_error_not_a_panic() {
+        for bad in [f64::NAN, f64::INFINITY, f64::NEG_INFINITY] {
+            let data = array![[0.0, 1.0], [2.0, bad], [4.0, 5.0], [6.0, 7.0]];
+            let err = kmeans(&data, 2, 10, 0, 1).unwrap_err();
+            assert!(err.to_string().contains("row 1, column 1"), "{err}");
+            assert!(kprototypes(&data, None, 2, 10, 0, 1).is_err());
+            let mut mb = MiniBatchKMeans::new(2, 0).unwrap();
+            assert!(mb.partial_fit(&data).is_err());
+        }
+    }
+
+    #[test]
+    fn huge_finite_values_do_not_panic() {
+        let data = array![[0.0], [1e200], [-1e200], [5e199]];
+        let result = kmeans(&data, 3, 10, 0, 1).unwrap();
+        assert_eq!(result.labels.len(), 4);
     }
 }
