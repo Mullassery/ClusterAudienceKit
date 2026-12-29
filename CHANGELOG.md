@@ -4,6 +4,8 @@ All notable changes to ClusterAudienceKit are documented here.
 
 ## [Unreleased]
 
+## [7.8.1] - 2026-12-29
+
 ### Fixed
 
 - `calculate_rfm` scored customers upside down with the default `quintile` method and
